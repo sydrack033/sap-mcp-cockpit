@@ -23,6 +23,20 @@
 
 window.PATCH_NOTES = [
   {
+    v: '2.5.3', date: '2026-12-11',
+    items: [
+      { t: 'feat',
+        pt: 'Login automatico nas conexoes Public: preencha o usuario e a senha do login na conexao e o "Login SSO" entra sozinho, sem abrir o navegador. A janela so aparece se o login pedir algo a mais (MFA, troca de senha) ou recusar a senha, que e enviada uma vez so, pra nao bloquear o usuario. A senha fica cifrada pelo Windows.',
+        en: 'Automatic login for Public connections: fill in the login user and password on the connection and "SSO Login" signs in by itself, without opening the browser. The window only shows up if the login asks for more (MFA, password change) or refuses the password, which is sent only once so the user does not get locked. The password is encrypted by Windows.' },
+      { t: 'feat',
+        pt: 'O vsp agora vem junto com o Cockpit: quem nao tem o vsp configurado ja sai usando o que vem no pacote, sem baixar nem apontar caminho. Quem ja aponta um vsp proprio continua com o dele.',
+        en: 'vsp now ships with the Cockpit: if you have no vsp set up, the bundled one is used right away, nothing to download or point to. If you already point to your own vsp, you keep it.' },
+      { t: 'feat',
+        pt: 'Versao portatil em zip: descompactou, abriu, usou. Vem com um guia com prints da conexao Public, da configuracao inicial ao Claude Code. Ela nao se atualiza sozinha; as novas ficam na pagina de releases.',
+        en: 'Portable zip version: unzip, open, use. It comes with an illustrated guide to the Public connection, from first setup to Claude Code. It does not update itself; new versions are on the releases page.' }
+    ]
+  },
+  {
     v: '2.5.2', date: '2026-09-08',
     items: [
       { t: 'fix',
