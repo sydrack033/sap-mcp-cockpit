@@ -364,6 +364,22 @@
           </div>
         </div>
 
+        <!-- so Public: login automatico. Vai pro cockpit-logins.json, a senha selada
+             pelo Windows; ela nunca volta pra esta tela (so o placeholder diz que existe). -->
+        <div id="cloud-fields" class="hidden">
+          <div class="grid2">
+            <div class="field">
+              <label data-i18n="f.cl.user">Login user (automatic login)</label>
+              <input id="f-cl-user" type="text" autocomplete="off" spellcheck="false" placeholder="nome@empresa.com" />
+            </div>
+            <div class="field">
+              <label data-i18n="f.cl.pass">Login password</label>
+              <input id="f-cl-pass" type="password" autocomplete="new-password" />
+            </div>
+          </div>
+          <p class="hint" data-i18n-html="f.cl.hint">With user and password, SSO Login signs in by itself.</p>
+        </div>
+
         <hr />
 
         <div class="grid2">

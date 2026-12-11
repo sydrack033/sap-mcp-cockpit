@@ -648,6 +648,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 14px 0; }
    classList.toggle('hidden') NAO vai esconder nada; tem que entrar aqui tambem. */
 #rfc-fields.hidden,
 #insecure-box.hidden,
+#cloud-fields.hidden,
 /* "edits transportaveis" some nos engines sem equivalente pra flag */
 .check.hidden,
 #url-field.hidden { display: none; }

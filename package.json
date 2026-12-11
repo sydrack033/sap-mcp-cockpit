@@ -7,7 +7,12 @@
   "scripts": {
     "start": "node start.js",
     "fetch-runtime": "node scripts/fetch-bridge-runtime.js",
-    "dist": "npm run fetch-runtime && electron-builder --win nsis --publish never"
+    "dist": "npm run fetch-runtime && npm run fetch-vsp && npm run guia && electron-builder --win nsis --publish never",
+    "fetch-vsp": "node scripts/fetch-vsp.js",
+    "test": "node --test \"test/*.test.js\"",
+    "dist:zip": "npm run fetch-runtime && npm run fetch-vsp && npm run guia && electron-builder --win zip --publish never",
+    "guia": "node scripts/guia.js",
+    "guia:prints": "electron scripts/guia-prints.js"
   },
   "author": "Sydrack",
   "license": "MIT",
@@ -35,11 +40,23 @@
       {
         "from": "vendor/bridge-runtime",
         "to": "bridge-runtime"
+      },
+      {
+        "from": "vendor/vsp",
+        "to": "vsp",
+        "filter": [
+          "vsp.exe"
+        ]
+      },
+      {
+        "from": "licenses/vsp-LICENSE.txt",
+        "to": "vsp/LICENSE.txt"
       }
     ],
     "win": {
       "target": "nsis",
-      "icon": "build/icon.ico"
+      "icon": "build/icon.ico",
+      "artifactName": "SAPMCPCockpit-Portatil-${version}.${ext}"
     },
     "nsis": {
       "oneClick": true,
@@ -54,6 +71,16 @@
         "provider": "github",
         "owner": "sydrack033",
         "repo": "sap-mcp-cockpit"
+      }
+    ],
+    "extraFiles": [
+      {
+        "from": "LEIA-ME.txt",
+        "to": "LEIA-ME.txt"
+      },
+      {
+        "from": "vendor/guia/GUIA-Conexao-Public.html",
+        "to": "GUIA-Conexao-Public.html"
       }
     ]
   },

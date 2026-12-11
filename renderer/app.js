@@ -8,6 +8,9 @@ let clients = { environments: [], groups: [] };
 let editIndex = -1; // -1 = novo
 // profile id -> { state: 'none'|'valid'|'expired', expiresAt }. So Cloud.
 const cookieState = new Map();
+// profile id -> { user, hasPassword }: login automatico das conexoes Public.
+// A senha nunca vem pra tela (lib/logins.js no main).
+const autoLogins = new Map();
 let selectedId = null;          // profile id da conexao aberta no detalhe
 const collapsed = new Set();    // nomes de cliente com o grupo fechado (so nesta sessao)
 let landscapeCache = null;      // arvore do SAPUILandscape.xml, carregada sob demanda
@@ -798,6 +801,7 @@ function renderDetail() {
     [lbl('f.folder'), folderOf(e.client_name) || t('detail.noFolder')],
     // so Cloud tem cookie; a janela e de 24h, entao o prazo importa
     ...(e.auth_type === 'cloud' ? [[t('detail.cookie'), cookieHint(cookieOf(id))]] : []),
+    ...(e.auth_type === 'cloud' ? [[t('detail.autologin'), autoLoginLabel(id)]] : []),
     [lbl('detail.flags'), [
       e.read_only && t('f.readonly'),
       e.insecure && t('f.insecure'),
@@ -831,6 +835,8 @@ async function removeEnv(idx) {
   const wasSelected = profileId(e) === selectedId;
   // mantem o cliente como grupo vazio, senao ele sumiria ao remover a ultima conexao
   const client = e.client_name;
+  // senao uma conexao nova com o mesmo nome herdaria o login desta
+  if (autoLogins.has(profileId(e))) await saveAutoLogin({ id: profileId(e), forget: true });
   clients.environments.splice(idx, 1);
   if (client && !clients.environments.some(x => x.client_name === client)) {
     if (!clients.groups) clients.groups = [];
@@ -888,6 +894,7 @@ function setAuthType(type) {
   // RFC tambem autentica com usuario/senha, entao reaproveita o bloco Private —
   // menos o --insecure, que so faz sentido em HTTPS de verdade.
   $('onprem-fields').classList.toggle('hidden', type === 'cloud');
+  $('cloud-fields').classList.toggle('hidden', type !== 'cloud');
   $('insecure-box').classList.toggle('hidden', type !== 'onprem');
   $('rfc-fields').classList.toggle('hidden', type !== 'rfc');
   // numa RFC a URL e derivada da porta do bridge: nao ha o que digitar
@@ -1023,6 +1030,13 @@ function openModal(idx, opts) {
   $('f-folder').value = folderOf($('f-client').value.trim());
   syncFolderHint();
 
+  // login automatico (so Public): o usuario aparece, a senha nunca -- o
+  // placeholder diz se ha uma guardada. Duplicar comeca sem login.
+  const lg = !isNew ? autoLogins.get(profileId(e)) : null;
+  $('f-cl-user').value = lg ? lg.user : '';
+  $('f-cl-pass').value = '';
+  $('f-cl-pass').placeholder = (lg && lg.hasPassword) ? t('f.cl.pass.kept') : '';
+
   setAuthType((e && e.auth_type) || 'onprem');
   $('modal').classList.remove('hidden');
 
@@ -1030,7 +1044,34 @@ function openModal(idx, opts) {
   if (focus) { focus.focus(); if (focus.select) focus.select(); }
 }
 
-function closeModal() { $('modal').classList.add('hidden'); }
+function closeModal() {
+  $('modal').classList.add('hidden');
+  $('f-cl-pass').value = ''; // cancelar tambem nao deixa a senha digitada no DOM
+}
+
+// ---- login automatico do Public --------------------------------------------
+async function loadAutoLogins() {
+  try {
+    const r = await window.api.loginList();
+    autoLogins.clear();
+    for (const [id, l] of Object.entries(r || {})) autoLogins.set(id, l);
+  } catch (e) { /* sem a lista o app abre igual: o Login SSO cai no navegador */ }
+}
+
+async function saveAutoLogin(payload) {
+  const r = await window.api.loginSave(payload);
+  if (r && r.ok) {
+    autoLogins.clear();
+    for (const [id, l] of Object.entries(r.logins || {})) autoLogins.set(id, l);
+  }
+  return r || { ok: false };
+}
+
+function autoLoginLabel(id) {
+  const l = autoLogins.get(id);
+  if (!l) return t('detail.autologin.off');
+  return l.user + (l.hasPassword ? '' : ' · ' + t('detail.autologin.noPass'));
+}
 
 // Trocar o cliente no formulario troca a pasta mostrada: ela pertence ao
 // cliente, entao digitar outro nome tem que refletir a pasta DELE.
@@ -1122,6 +1163,8 @@ async function saveEnv() {
     return;
   }
 
+  // o login automatico e guardado pelo id da conexao: renomear leva junto
+  const idAntes = editIndex >= 0 ? profileId(clients.environments[editIndex]) : null;
   if (editIndex >= 0) {
     clients.environments[editIndex] = e;
   } else {
@@ -1138,9 +1181,24 @@ async function saveEnv() {
 
   selectedId = id; // abre a conexao recem-salva no detalhe
   await persistClients();
+
+  let msg = t('msg.envSaved', id);
+  let tom = 'ok';
+  const clUser = $('f-cl-user').value.trim();
+  const clPass = $('f-cl-pass').value;
+  if (authType === 'cloud' && (clUser || autoLogins.has(id) || (idAntes && autoLogins.has(idAntes)))) {
+    const r = await saveAutoLogin({ id, user: clUser, newPassword: clPass, renameFrom: idAntes });
+    if (!r.ok) { msg = '✗ ' + msgOf(r); tom = 'err'; }
+    else if (r.semDpapi) { msg = t('msg.autoLoginNoDpapi', id); tom = 'warn'; }
+  } else if (authType !== 'cloud') {
+    // deixou de ser Public: o login automatico nao tem mais o que fazer aqui
+    for (const x of new Set([idAntes, id])) if (x && autoLogins.has(x)) await saveAutoLogin({ id: x, forget: true });
+  }
+  $('f-cl-pass').value = ''; // nao fica senha digitada no DOM depois de salvar
+
   render();
   closeModal();
-  setStatus(t('msg.envSaved', id), 'ok');
+  setStatus(msg, tom);
 }
 
 // ---------------------------------------------------------------------------
@@ -1523,10 +1581,14 @@ async function doLogin(env, btn) {
     setStatus(t('msg.folderNeeded', env.client_name), 'warn');
     return;
   }
-  setStatus(t('msg.loginStart', profileId(env)));
+  // com senha guardada o main entra sozinho, numa janela que so aparece se o
+  // login pedir algo a mais (lib/autologin.js)
+  const lg = autoLogins.get(profileId(env));
+  setStatus(t(lg && lg.hasPassword ? 'msg.autoLoginStart' : 'msg.loginStart', profileId(env)));
   if (btn) { btn.disabled = true; btn.textContent = t('card.logging'); }
   const res = await window.api.vspLogin({ settings, env: withFolder(env) });
-  setStatus((res.ok ? '✓ ' : '✗ ') + msgOf(res) + killedNote(res), res.ok ? 'ok' : 'err');
+  const recusada = res.key === 'be.autoLoginOkRefused';
+  setStatus((res.ok ? '✓ ' : '✗ ') + msgOf(res) + killedNote(res), res.ok ? (recusada ? 'warn' : 'ok') : 'err');
   if (res.log) lastLog = res.log;
 
   const id = profileId(env);
@@ -1795,6 +1857,7 @@ async function init() {
     engineDefs = (r && r.engines) || [];
   } catch (e) { engineDefs = []; }
   window.i18n.setLang(settings.lang || 'en'); // ingles por padrao
+  await loadAutoLogins(); // antes do render: o detalhe mostra o login de cada Public
   fillSettings();
   renderArc1Status(); // sem await: nao segura o boot se o node demorar a responder
   render();

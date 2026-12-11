@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -13,11 +13,13 @@ const net = require('net');
 // conexao e conversa pela interface -- ver lib/engines/index.js.
 const {
   readJson, writeJson, envIdOf,
-  cookieStatusOf, purgeCookie,
+  cookieStatusOf, purgeCookie, cookieFileFor,
   folderOfEnv, bridgePortOf
 } = require('./lib/common');
 const engines = require('./lib/engines');
 const arc1install = require('./lib/arc1install');
+const autologin = require('./lib/autologin');
+const logins = require('./lib/logins');
 
 // ---------------------------------------------------------------------------
 // Persistencia dos dados do app (settings + clientes) no perfil do usuario.
@@ -26,6 +28,51 @@ const arc1install = require('./lib/arc1install');
 const DATA_DIR      = app.getPath('userData');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const CLIENTS_FILE  = path.join(DATA_DIR, 'clients.json');
+// Login automatico do Public (lib/logins.js): arquivo proprio, senha selada.
+const LOGINS_FILE   = path.join(DATA_DIR, 'cockpit-logins.json');
+
+// ---------------------------------------------------------------------------
+// vsp embutido. O pacote traz o vsp em resources/vsp (vendor/vsp no repo, ver
+// scripts/fetch-vsp.js) e o boot copia pra <userData>/vsp/vsp.exe: e esse
+// caminho que vai pras configs do Claude/Codex. Copia, e nao o de dentro do
+// pacote, porque (1) o vsp que o Claude sobe trava o arquivo e o instalador da
+// proxima versao nao conseguiria trocar, e (2) na versao portatil (zip) a
+// pessoa pode mover ou apagar a pasta, e as configs continuariam apontando pra
+// um lugar que existe.
+// ---------------------------------------------------------------------------
+const VSP_LOCAL = path.join(DATA_DIR, 'vsp', 'vsp.exe');
+
+function vspDoPacote() {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'vsp', 'vsp.exe')
+    : path.join(__dirname, 'vendor', 'vsp', 'vsp.exe');
+}
+
+function sha256De(arquivo) {
+  return require('crypto').createHash('sha256').update(fs.readFileSync(arquivo)).digest('hex');
+}
+
+function ensureVspEmbutido() {
+  const origem = vspDoPacote();
+  try {
+    if (!fs.existsSync(origem)) return;
+    if (fs.existsSync(VSP_LOCAL) && fs.statSync(VSP_LOCAL).size === fs.statSync(origem).size
+      && sha256De(VSP_LOCAL) === sha256De(origem)) return;
+    fs.mkdirSync(path.dirname(VSP_LOCAL), { recursive: true });
+    const tmp = VSP_LOCAL + '.tmp';
+    fs.copyFileSync(origem, tmp);
+    fs.renameSync(tmp, VSP_LOCAL);
+  } catch (e) {
+    // vsp rodando (o Claude segura o arquivo): fica o que ja estava, troca no proximo boot
+    console.error('vsp embutido nao foi copiado:', e.message);
+  }
+}
+
+// Versao portatil (o zip): o instalador NSIS deixa o desinstalador ao lado do
+// exe; sem ele, o app foi descompactado de um zip. Ali o auto-update nao serve
+// (ele baixaria o instalador e criaria uma SEGUNDA copia instalada).
+const PORTATIL = app.isPackaged
+  && !fs.existsSync(path.join(path.dirname(process.execPath), 'Uninstall SAP MCP Cockpit.exe'));
 
 // Migracao do nome antigo (Steampunk Manager -> SAP MCP Cockpit): copia os dados
 // de %APPDATA%/steampunk-manager se ainda nao existirem no diretorio novo.
@@ -1370,6 +1417,10 @@ function initAutoUpdate() {
     updateState = { state: 'dev', version: app.getVersion(), percent: 0, message: null };
     return;
   }
+  if (PORTATIL) {
+    updateState = { state: 'portable', version: app.getVersion(), percent: 0, message: null };
+    return;
+  }
   let autoUpdater;
   try {
     ({ autoUpdater } = require('electron-updater'));
@@ -1415,6 +1466,7 @@ function initAutoUpdate() {
 ipcMain.handle('update:state', () => Object.assign({ appVersion: app.getVersion() }, updateState));
 
 ipcMain.handle('update:check', () => {
+  if (PORTATIL) return { ok: false, key: 'be.updatePortable' };
   if (!updater) return { ok: false, key: 'be.updateDevMode' };
   return updater.checkForUpdates().then(
     () => ({ ok: true }),
@@ -1467,6 +1519,7 @@ function healWorkspaces() {
 
 app.whenReady().then(() => {
   ensureBridgeFiles(); // scripts do bridge RFC no userData (Python nao le de dentro do asar)
+  ensureVspEmbutido(); // antes do heal: as settings ja saem com o vsp embutido
   healWorkspaces();
   createWindow();
   initAutoUpdate();
@@ -1490,9 +1543,16 @@ app.on('window-all-closed', () => {
 // Extraida do handler porque o healWorkspaces precisa das settings no boot, antes
 // de existir janela pra pedir por IPC.
 function settingsAtuais() {
-  return Object.assign({}, DEFAULT_SETTINGS, readJson(SETTINGS_FILE, {}), {
+  const s = Object.assign({}, DEFAULT_SETTINGS, readJson(SETTINGS_FILE, {}), {
     arc1_home: path.join(DATA_DIR, 'engines', 'arc1')
   });
+  // Sem vsp no caminho configurado (ou o padrao, que quase nunca existe) e com o
+  // vsp embutido ja copiado: usa o embutido. Quem apontou um vsp que existe fica
+  // com o dele.
+  if ((!s.vsp_path || !fs.existsSync(s.vsp_path)) && fs.existsSync(VSP_LOCAL)) {
+    s.vsp_path = VSP_LOCAL.replace(/\\/g, '/');
+  }
+  return s;
 }
 
 ipcMain.handle('settings:load', () => settingsAtuais());
@@ -1633,17 +1693,65 @@ ipcMain.handle('dialog:pickFolder', async (_evt, opts) => {
   return res.filePaths[0].replace(/\\/g, '/');
 });
 
-// Login SSO (cloud). Quem sabe COMO logar e o engine: no vsp e o
-// `--browser-auth` (que nem sempre encerra sozinho, entao ele detecta o cookie
-// no disco); noutro engine pode ser outro fluxo, ou nao existir -- por isso o
-// `caps.browserAuth`. O contrato de resposta pro renderer e o mesmo.
+// Login SSO (cloud). Conexao com usuario e senha guardados (cockpit-logins.json,
+// senha selada) entra sozinha pelo lib/autologin.js -- vale pra qualquer engine,
+// porque o jar e o mesmo arquivo. Sem eles, quem sabe COMO logar e o engine: no
+// vsp e o `--browser-auth` (que nem sempre encerra sozinho, entao ele detecta o
+// cookie no disco); noutro engine pode ser outro fluxo, ou nao existir -- por
+// isso o `caps.browserAuth`. O contrato de resposta pro renderer e o mesmo.
 ipcMain.handle('vsp:login', (_evt, payload) => {
   const { settings, env } = payload || {};
   const engine = engines.engineOf(settings, env);
+  const cred = env && env.auth_type === 'cloud'
+    ? logins.loginOf(safeStorage, logins.load(LOGINS_FILE), envIdOf(env)) : null;
+  if (cred) return loginAutomatico(settings, env, engine, cred);
   if (!engine.caps.browserAuth || typeof engine.login !== 'function') {
     return { ok: false, key: 'be.loginUnsupported', args: [engine.label] };
   }
   return engine.login(settings, env);
+});
+
+const loginsEmCurso = new Set();
+
+async function loginAutomatico(settings, env, engine, cred) {
+  const id = envIdOf(env);
+  const dir = folderOfEnv(env);
+  if (!dir) return { ok: false, key: 'be.noFolderForConn' };
+  if (loginsEmCurso.has(id)) return { ok: false, key: 'be.autoLoginBusy', args: [id] };
+  loginsEmCurso.add(id);
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const arquivo = cookieFileFor(dir, env);
+    const r = await autologin.entrar({
+      BrowserWindow, session, url: env.url, client: env.sap_client,
+      usuario: cred.user, senha: cred.password, arquivoCookie: arquivo,
+      titulo: 'SAP MCP Cockpit · ' + env.client_name + ' ' + env.env_name, pai: mainWindow
+    });
+    if (!r.ok) {
+      const key = r.senhaRecusada ? 'be.autoLoginRefused'
+        : ({ cancelado: 'be.autoLoginCanceled', tempo: 'be.loginTimeout', gravar: 'be.autoLoginWriteFail' }[r.motivo] || 'be.autoLoginFail');
+      return { ok: false, key, args: [id, r.erro || r.motivo || ''] };
+    }
+    // como no browser-auth: o vsp que o host MCP subiu segura o cookie velho
+    const morto = typeof engine.kill === 'function' ? engine.kill(settings) : { killed: 0 };
+    return {
+      ok: true, key: r.senhaRecusada ? 'be.autoLoginOkRefused' : 'be.autoLoginOk',
+      args: [path.basename(arquivo)], vspKilled: morto.killed
+    };
+  } finally {
+    loginsEmCurso.delete(id);
+  }
+}
+
+// A tela ve so usuario + hasPassword e manda newPassword. A senha nunca volta.
+ipcMain.handle('login:list', () => logins.forRenderer(logins.load(LOGINS_FILE)));
+
+ipcMain.handle('login:save', (_evt, p) => {
+  const data = logins.load(LOGINS_FILE);
+  const r = logins.saveLogin(safeStorage, data, p || {});
+  if (!r.ok) return { ok: false, key: 'be.autoLoginFail', args: [String((p && p.id) || ''), 'id'] };
+  logins.save(LOGINS_FILE, data);
+  return { ok: true, semDpapi: !!r.semDpapi, logins: logins.forRenderer(data) };
 });
 
 // Status do cookie de cada ambiente Cloud: 'none' | 'valid' | 'expired', com o

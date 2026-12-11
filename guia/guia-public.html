@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAP MCP Cockpit — Guia da conexão Public</title>
+<!--
+  Fonte do guia que vai no zip e no instalador. As imagens sao os prints de
+  guia/img, tirados da tela de verdade por scripts/guia-prints.js. O
+  scripts/guia.js poe as imagens dentro do HTML (um arquivo so) em
+  vendor/guia/GUIA-Conexao-Public.html, que e o que o electron-builder empacota.
+-->
+<style>
+  :root {
+    --tinta: #1f2328; --suave: #57606a; --linha: #d0d7de; --fundo: #f6f8fa;
+    --verde: #1a7f37; --verde-fundo: #dafbe1; --laranja: #9a6700; --laranja-fundo: #fff8c5;
+    --azul: #0969da; --azul-fundo: #ddf4ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--tinta); background: #fff;
+    font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  main { max-width: 940px; margin: 0 auto; padding: 40px 24px 80px; }
+  header { border-bottom: 1px solid var(--linha); padding-bottom: 20px; margin-bottom: 28px; }
+  header .marca { color: var(--verde); font-weight: 600; letter-spacing: .02em; font-size: 14px; }
+  h1 { font-size: 30px; line-height: 1.25; margin: 6px 0 10px; }
+  h2 {
+    font-size: 21px; margin: 48px 0 6px; padding-top: 8px;
+    border-top: 1px solid var(--linha);
+  }
+  h2 small { display: block; font-size: 14px; font-weight: 400; color: var(--suave); margin-top: 2px; }
+  h3 { font-size: 18px; margin: 32px 0 8px; display: flex; align-items: center; gap: 10px; }
+  .num {
+    flex: none; width: 30px; height: 30px; border-radius: 50%;
+    background: var(--verde); color: #fff; font-size: 15px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  p { margin: 8px 0; }
+  ul, ol { margin: 8px 0; padding-left: 24px; }
+  li { margin: 4px 0; }
+  code, kbd {
+    font: 14px Consolas, "Cascadia Mono", monospace;
+    background: var(--fundo); border: 1px solid var(--linha); border-radius: 5px; padding: 1px 5px;
+  }
+  b.botao {
+    font-weight: 600; white-space: nowrap;
+    background: var(--fundo); border: 1px solid var(--linha); border-radius: 6px; padding: 1px 7px;
+  }
+  figure { margin: 14px 0 6px; }
+  figure img {
+    display: block; width: 100%; height: auto;
+    border: 1px solid var(--linha); border-radius: 10px;
+    box-shadow: 0 6px 18px rgba(31, 35, 40, .12);
+  }
+  figcaption { font-size: 14px; color: var(--suave); margin-top: 8px; }
+  .caixa { border-radius: 10px; padding: 12px 16px; margin: 14px 0; border: 1px solid; }
+  .caixa > :first-child { margin-top: 0; }
+  .caixa > :last-child { margin-bottom: 0; }
+  .caixa.dica { background: var(--azul-fundo); border-color: #54aeff66; }
+  .caixa.atencao { background: var(--laranja-fundo); border-color: #d4a72c66; }
+  .caixa.ok { background: var(--verde-fundo); border-color: #4ac26b66; }
+  .caixa .titulo { font-weight: 700; display: block; margin-bottom: 2px; }
+  .precisa { background: var(--fundo); border: 1px solid var(--linha); border-radius: 10px; padding: 14px 18px; }
+  .precisa h2 { border: 0; margin: 0 0 4px; padding: 0; font-size: 18px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--linha); }
+  th { background: var(--fundo); font-weight: 600; }
+  td:first-child { width: 38%; font-weight: 600; }
+  .sumario { columns: 2; column-gap: 32px; font-size: 15px; }
+  .sumario a { color: var(--azul); text-decoration: none; }
+  footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--linha); font-size: 14px; color: var(--suave); }
+  footer a { color: var(--azul); }
+  @media (max-width: 640px) { .sumario { columns: 1; } h1 { font-size: 25px; } }
+  @media print {
+    main { padding: 0; max-width: none; }
+    h2 { break-before: auto; }
+    figure, .caixa, table { break-inside: avoid; }
+    figure img { box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <div class="marca">SAP MCP Cockpit {{VERSAO}}</div>
+  <h1>Guia rápido: conexão Public (S/4HANA Cloud)</h1>
+  <p>O SAP MCP Cockpit liga o <b>Claude Code</b> (ou o Codex) ao seu S/4HANA Cloud Public pelo <b>vsp</b>, o mesmo acesso de desenvolvedor do Eclipse (ADT). Depois de configurado, você conversa com o Claude e ele lê, busca e, se você deixar, cria e altera objetos ABAP no sistema.</p>
+  <p>São 10 passos. A configuração inicial e o cliente você faz uma vez; depois é só repetir a parte da conexão para cada sistema.</p>
+</header>
+
+<section class="precisa">
+  <h2>Antes de começar</h2>
+  <ul>
+    <li>Windows 10 ou 11.</li>
+    <li>O app do <b>Claude</b> para desktop (aba Code) instalado e logado. Também funciona com o <b>Codex</b>.</li>
+    <li>Do sistema SAP: o <b>endereço</b> (<code>https://myXXXXXX.s4hana.cloud.sap</code>), o <b>mandante</b> e um <b>usuário com acesso de desenvolvedor</b>, o mesmo que você usaria no Eclipse.</li>
+  </ul>
+</section>
+
+<nav>
+  <h2>Os passos</h2>
+  <ol class="sumario">
+    <li><a href="#p1">Conferir as Configurações</a></li>
+    <li><a href="#p2">Criar o cliente</a></li>
+    <li><a href="#p3">Escolher a pasta do cliente</a></li>
+    <li><a href="#p4">Nova conexão</a></li>
+    <li><a href="#p5">Cliente, ambiente e tipo Public</a></li>
+    <li><a href="#p6">Endereço, mandante e login</a></li>
+    <li><a href="#p7">Login SSO</a></li>
+    <li><a href="#p8">Habilitar MCP</a></li>
+    <li><a href="#p9">Testar</a></li>
+    <li><a href="#p10">Abrir no Claude Code</a></li>
+  </ol>
+</nav>
+
+<h2>Abrir o Cockpit</h2>
+<p>Descompacte o zip numa pasta fixa (por exemplo <code>C:\SAP MCP Cockpit</code>) e abra o <b>SAP MCP Cockpit.exe</b>. Não abra de dentro do zip.</p>
+<div class="caixa atencao">
+  <span class="titulo">O Windows avisou "O Windows protegeu o computador"?</span>
+  O app não tem assinatura digital, por isso o aviso. Clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>. Isso só acontece na primeira vez.
+</div>
+
+<!-- ======================================================== -->
+<h2>Parte 1 — Configuração inicial <small>Uma vez só, na primeira vez que abrir.</small></h2>
+
+<h3 id="p1"><span class="num">1</span> Conferir as Configurações</h3>
+<p>Clique em <b class="botao">Configurações</b>, no alto. O vsp já vem junto com o Cockpit: o <b>Caminho do vsp.exe</b> aparece preenchido sozinho e o <b>Engine padrão</b> é o <b>vsp</b>. <b>Não precisa mudar nada.</b></p>
+<figure>
+  <img src="img/01-configuracoes.png" alt="Aba Configurações com o Engine padrão vsp e o caminho do vsp.exe já preenchidos">
+  <figcaption>O caminho do vsp é preenchido pelo próprio Cockpit. O resto da página (ARC-1, Chrome, VSCode, protocolo de trabalho) é opcional.</figcaption>
+</figure>
+<div class="caixa dica">
+  <span class="titulo">E se eu mexer em alguma coisa aqui?</span>
+  Clique em <b class="botao">Salvar configurações</b>, no fim da página. O <b>Protocolo de trabalho no workspace</b> vem desligado; deixe assim até se acostumar com o Cockpit.
+</div>
+
+<!-- ======================================================== -->
+<h2>Parte 2 — O cliente e a pasta dele <small>Uma vez por cliente (empresa).</small></h2>
+<p>No Cockpit, as conexões ficam agrupadas por <b>cliente</b>, e cada cliente tem <b>uma pasta</b> no seu computador. É nessa pasta que o Claude trabalha: quando você abre o chat nela, ele já enxerga as conexões daquele cliente.</p>
+
+<h3 id="p2"><span class="num">2</span> Criar o cliente</h3>
+<p>Volte em <b class="botao">Conexões</b>, clique em <b class="botao">+ Cliente</b>, digite o nome do cliente e clique em <b class="botao">OK</b>.</p>
+<figure>
+  <img src="img/02-novo-cliente.png" alt="Janela Novo cliente com o nome digitado">
+</figure>
+
+<h3 id="p3"><span class="num">3</span> Escolher a pasta do cliente</h3>
+<p>Logo depois do OK, o Windows pede a pasta do cliente. Crie uma pasta nova, <b>uma por cliente</b>, por exemplo <code>Documentos\SAP\Cliente Exemplo</code>, e selecione.</p>
+<p>O cliente aparece na barra lateral com o <b>ícone de pasta</b> aceso. Para trocar a pasta depois, é só clicar nesse ícone.</p>
+<figure>
+  <img src="img/03-pasta-cliente.png" alt="Cliente criado na barra lateral, com o ícone de pasta destacado">
+  <figcaption>Passe o mouse sobre o ícone de pasta para ver o caminho escolhido.</figcaption>
+</figure>
+<p>O Cockpit grava nessa pasta o que o Claude precisa:</p>
+<ul>
+  <li><code>CLAUDE.md</code> e <code>AGENTS.md</code>: instruções para o Claude e o Codex sobre as conexões do cliente;</li>
+  <li><code>.vsp.json</code> e <code>.env</code>: a configuração do vsp;</li>
+  <li><code>cookies-&lt;conexão&gt;.txt</code>: a sua sessão no SAP, criada pelo Login SSO;</li>
+  <li><code>.gitignore</code>: para os arquivos acima nunca irem para um repositório git.</li>
+</ul>
+<div class="caixa atencao">
+  <span class="titulo">Use uma pasta fora do OneDrive e do Google Drive</span>
+  O arquivo de cookies é a sua sessão aberta no SAP. Numa pasta sincronizada, ele vai para a nuvem. E não mande esses arquivos para ninguém.
+</div>
+
+<!-- ======================================================== -->
+<h2>Parte 3 — A conexão Public <small>Uma vez por sistema (DEV, QAS, PRD...).</small></h2>
+
+<h3 id="p4"><span class="num">4</span> Nova conexão</h3>
+<p>Clique em <b class="botao">+ Conexão</b>. Também dá para usar o <b>+</b> que aparece ao passar o mouse sobre o nome do cliente: assim o cliente já vem preenchido.</p>
+<figure>
+  <img src="img/04-nova-conexao.png" alt="Botão + Conexão destacado">
+</figure>
+
+<h3 id="p5"><span class="num">5</span> Cliente, ambiente e tipo Public</h3>
+<ul>
+  <li><b>Cliente</b>: o que você criou no passo 2.</li>
+  <li><b>Ambiente</b>: um nome curto para o sistema, como <code>DEV</code>, <code>QAS</code> ou <code>PRD</code>.</li>
+  <li><b>Pasta do workspace</b>: já vem a pasta do cliente. Não precisa mexer.</li>
+  <li><b>Tipo de autenticação</b>: marque <b>Public</b>.</li>
+  <li><b>Engine</b>: deixe em <b>Padrão (vsp)</b>.</li>
+</ul>
+<figure>
+  <img src="img/05-form-cliente.png" alt="Formulário Nova conexão com Cliente, Ambiente, Pasta e o tipo Public destacados">
+</figure>
+
+<h3 id="p6"><span class="num">6</span> Endereço, mandante e login</h3>
+<ul>
+  <li><b>URL</b>: o endereço do sistema, só a parte <code>https://myXXXXXX.s4hana.cloud.sap</code>. É o começo do endereço do Fiori Launchpad, sem o que vem depois.</li>
+  <li><b>Client SAP</b>: o mandante. Quem administra o SAP te passa (ex.: <code>080</code>).</li>
+  <li><b>Usuário do login</b> e <b>Senha do login</b>: os mesmos com que você entra no Fiori (e-mail ou usuário da empresa). Com eles, o Login SSO entra sozinho.</li>
+  <li><b>Mode</b>: <b>focused</b> serve para ler e buscar. Para o Claude <b>criar ou alterar objetos</b>, escolha <b>expert</b>.</li>
+  <li><b>Read-only</b>: marque nas conexões de produção. Aí o Claude só lê.</li>
+</ul>
+<p>Clique em <b class="botao">Salvar conexão</b>.</p>
+<figure>
+  <img src="img/06-form-login.png" alt="Formulário com URL, Client SAP, usuário e senha do login destacados">
+</figure>
+<div class="caixa dica">
+  <span class="titulo">O que o Cockpit faz com a sua senha</span>
+  <ul>
+    <li>Guarda cifrada pelo Windows, só neste computador. Ela não aparece mais na tela.</li>
+    <li>Só digita a senha na página de login da SAP ou da Microsoft, nunca em outro site.</li>
+    <li>Envia <b>uma vez</b> por login. Se for recusada, não tenta de novo, para não bloquear o seu usuário.</li>
+    <li>Sem usuário e senha, o Login SSO abre o navegador para você entrar na mão.</li>
+  </ul>
+</div>
+
+<h3 id="p7"><span class="num">7</span> Login SSO</h3>
+<p>Com a conexão selecionada, clique em <b class="botao">Login SSO</b>.</p>
+<figure>
+  <img src="img/07-conexao-salva.png" alt="Conexão salva, com o botão Login SSO destacado">
+</figure>
+<p>O Cockpit entra sozinho, numa janela escondida, em poucos segundos. Se o sistema pedir algo a mais (código do autenticador, troca de senha), a janela de login aparece: termine ali que o Cockpit continua.</p>
+<p>Deu certo quando o botão vira <b class="botao">✓ Login OK</b> e a <b>Sessão SSO</b> fica <b>ativa</b>:</p>
+<figure>
+  <img src="img/08-login-ok.png" alt="Botão Login OK e a Sessão SSO ativa">
+</figure>
+<div class="caixa dica">
+  <span class="titulo">A sessão do SAP cai depois de um tempo sem uso</span>
+  Quando o Claude disser que a sessão expirou, ou o Testar falhar, clique em <b class="botao">Login SSO</b> de novo. Com a senha guardada, são poucos segundos.
+</div>
+
+<h3 id="p8"><span class="num">8</span> Habilitar MCP</h3>
+<p>Clique em <b class="botao">Habilitar MCP</b>. Ele vira <b class="botao">✓ MCP habilitado</b>: a conexão foi registrada no Claude Code e no Codex.</p>
+<figure>
+  <img src="img/09-mcp.png" alt="Botão MCP habilitado">
+</figure>
+<div class="caixa atencao">
+  <span class="titulo">Chat que já estava aberto não vê a conexão nova</span>
+  Depois de habilitar, abra um <b>chat novo</b> no Claude.
+</div>
+
+<h3 id="p9"><span class="num">9</span> Testar</h3>
+<p>Clique em <b class="botao">Testar</b>. Tem que aparecer <b>Conexão OK</b> na barra de baixo.</p>
+<figure>
+  <img src="img/10-testar.png" alt="Mensagem Conexão OK na barra de status">
+</figure>
+
+<h3 id="p10"><span class="num">10</span> Abrir no Claude Code</h3>
+<p>Clique em <b class="botao">Abrir em ▾</b> e escolha <b>Claude Code</b> (ou <b>Codex</b>). O app do Claude abre na aba Code, já na pasta do cliente. Confira a pasta no app e comece a conversar.</p>
+<figure>
+  <img src="img/11-abrir-em.png" alt="Menu Abrir em com a opção Claude Code destacada">
+</figure>
+<div class="caixa ok">
+  <span class="titulo">Pronto. Experimente pedir:</span>
+  <ul>
+    <li>"Liste os objetos do pacote ZMEU_PACOTE."</li>
+    <li>"Leia a classe ZCL_MINHA_CLASSE e me explique o que ela faz."</li>
+    <li>"Procure onde a tabela ZMINHA_TABELA é usada."</li>
+  </ul>
+</div>
+
+<!-- ======================================================== -->
+<h2>Outro sistema do mesmo cliente</h2>
+<p>Para o QAS, por exemplo: selecione a conexão DEV, clique em <b class="botao">Duplicar</b>, troque o <b>Ambiente</b> e a <b>URL</b>, preencha de novo o <b>usuário e a senha do login</b> (eles não são copiados) e salve. A pasta é a mesma do cliente. Depois repita os passos 7 a 9.</p>
+
+<h2>Se algo der errado</h2>
+<table>
+  <tr><th>O que aconteceu</th><th>O que fazer</th></tr>
+  <tr><td>O Windows não deixa abrir o Cockpit</td><td>Clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>.</td></tr>
+  <tr><td>A janela de login apareceu no Login SSO</td><td>Se pediu código ou troca de senha, termine na janela. Se a senha foi recusada, o Cockpit para de propósito: corrija a senha em <b class="botao">Editar</b> e clique em <b class="botao">Login SSO</b> de novo.</td></tr>
+  <tr><td>O Testar diz que a sessão expirou</td><td>Clique em <b class="botao">Login SSO</b>.</td></tr>
+  <tr><td>O Claude não tem as ferramentas do SAP</td><td>Confira se está <b>✓ MCP habilitado</b> e abra um <b>chat novo</b>, na pasta do cliente.</td></tr>
+  <tr><td>"Não deu pra abrir o app desktop do Claude"</td><td>Instale o app do Claude para desktop (<code>claude.ai/download</code>) ou use o Codex.</td></tr>
+  <tr><td>O Claude lê, mas não consegue criar ou alterar objetos</td><td>Em <b class="botao">Editar</b>, escolha o Mode <b>expert</b> e desmarque <b>Read-only</b>. Salve e abra um chat novo.</td></tr>
+</table>
+
+<footer>
+  SAP MCP Cockpit {{VERSAO}}, versão portátil. Esta versão não se atualiza sozinha: versões novas ficam em
+  <a href="https://github.com/sydrack033/sap-mcp-cockpit/releases">github.com/sydrack033/sap-mcp-cockpit/releases</a>.
+</footer>
+
+</main>
+</body>
+</html>

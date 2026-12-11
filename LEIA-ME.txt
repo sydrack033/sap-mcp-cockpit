@@ -1,0 +1,29 @@
+SAP MCP Cockpit - versao portatil
+=================================
+
+Liga o Claude Code (ou o Codex) ao SAP pelo vsp. O vsp ja vem junto: nao
+precisa baixar nada nem configurar caminho.
+
+PASSO A PASSO COM PRINTS: abra o arquivo GUIA-Conexao-Public.html
+(abre no navegador). Ele mostra a configuracao inicial, o cliente e a
+pasta dele, e uma conexao Public (S/4HANA Cloud) do zero ate o Claude Code.
+
+1. Descompacte o zip numa pasta sua (ex.: Documentos\SAP MCP Cockpit).
+2. Abra "SAP MCP Cockpit.exe".
+   Se o Windows mostrar "O Windows protegeu o computador", clique em
+   "Mais informacoes" e depois em "Executar assim mesmo".
+3. Clique em "+ Conexao" e preencha:
+   - Private / On-Premise: URL do SAP, mandante, usuario e senha.
+   - Public (S/4HANA Cloud): URL e mandante. Preencha tambem o usuario e a
+     senha do login para o "Login SSO" entrar sozinho, sem abrir navegador.
+   - Pasta do workspace: uma pasta por cliente, onde voce vai conversar com
+     a IA (o "+ Cliente" ja pergunta). Fora do OneDrive/Google Drive: o
+     cookie da sessao SAP fica nela.
+4. Na conexao: "Habilitar MCP", depois "Testar" (no Public, antes o
+   "Login SSO").
+5. "Abrir em" > Claude Code (ou Codex) e converse com o SAP.
+
+Precisa ter o Claude Code ou o Codex instalado.
+
+Esta versao nao se atualiza sozinha. Versoes novas e o tutorial completo:
+https://github.com/sydrack033/sap-mcp-cockpit

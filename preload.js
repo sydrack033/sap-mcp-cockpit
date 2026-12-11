@@ -38,6 +38,9 @@ contextBridge.exposeInMainWorld('api', {
   onArc1Progress: (cb)     => ipcRenderer.on('arc1:progress', (_evt, linha) => cb(linha)),
   syncCodex: (p)           => ipcRenderer.invoke('mcp:syncCodex', p),
   vspLogin: (p)            => ipcRenderer.invoke('vsp:login', p),
+  // login automatico do Public: a tela recebe { user, hasPassword }, nunca a senha
+  loginList: ()            => ipcRenderer.invoke('login:list'),
+  loginSave: (p)           => ipcRenderer.invoke('login:save', p),
   vspTest: (p)             => ipcRenderer.invoke('vsp:test', p),
   cookiesStatus: (p)       => ipcRenderer.invoke('cookies:status', p),
   // diagnostico dos pre-requisitos do bridge RFC (Python x64, pyrfc, NW RFC SDK)
